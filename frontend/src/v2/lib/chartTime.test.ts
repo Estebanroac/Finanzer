@@ -9,7 +9,11 @@ describe("tickLabel (eje de la gráfica en español)", () => {
     expect(tickLabel("2026-09-01", TickMarkType.Month)).toBe("Sep");
   });
   it("año y día del mes", () => {
-    expect(tickLabel("2026-01-02", TickMarkType.Year)).toBe("2026");
+    expect(tickLabel("2026-01-02", TickMarkType.Year)).toBe("Ene 2026");
     expect(tickLabel({ year: 2026, month: 8, day: 21 }, TickMarkType.DayOfMonth)).toBe("21 Ago");
+  });
+  it("en los periodos largos, una marca de día se rotula con su mes (no se mezclan «Feb», «3 Mar», «Abr»)", () => {
+    expect(tickLabel("2026-12-02", TickMarkType.DayOfMonth, false)).toBe("Dic");
+    expect(tickLabel("2026-03-01", TickMarkType.Month, false)).toBe("Mar");
   });
 });

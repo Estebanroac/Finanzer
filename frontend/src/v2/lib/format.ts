@@ -61,3 +61,28 @@ export function volume(v: number | null | undefined): string {
 export function capFirst(t: string): string {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 }
+
+/** Gráfica de «La acción»: un valor en base 100 (100 = primer día del periodo, lo manda /api/v2/prices) dicho como
+ *  cuánto ha subido o bajado desde entonces, siempre con un decimal: 184.02 → +84.0%, 103 → +3.0%, 100 → 0.0%.
+ *  Es un cambio de escala para leerlo, no un cálculo nuevo: la base 100 ya viene del backend. */
+export function sinceStart(v: number | null | undefined): string {
+  if (v == null || !Number.isFinite(v)) return "—";
+  const d = v - 100;
+  return d === 0 ? "0.0%" : signedPct(d / 100, 1);
+}
+
+/** Las marcas del eje de esa gráfica: cifras redondas sin decimales (150 → +50%, 100 → 0%, 80 → −20%); una marca que
+ *  no sea redonda (12.5) conserva su decimal. */
+export function sinceStartTicks(values: number[]): string[] {
+  return values.map((v) => {
+    const d = v - 100;
+    return d === 0 ? "0%" : signedPct(d / 100, Number.isInteger(d) ? 0 : 1);
+  });
+}
+
+/** Tono de un valor en base 100 por su signo (sube, baja o igual que el primer día); sin umbrales. */
+export function sinceStartTone(v: number | null | undefined): "good" | "bad" | "neutral" {
+  if (v == null || !Number.isFinite(v)) return "neutral";
+  const d = v - 100;
+  return d > 0 ? "good" : d < 0 ? "bad" : "neutral";
+}

@@ -8,8 +8,8 @@ import { EVENT_KINDS, type EventKind } from "@/v2/lib/chartEvents";
 
 export const css = (el: Element, v: string) => getComputedStyle(el).getPropertyValue(v).trim();
 export const MOBILE_QUERY = "(max-width: 47.9375em)";   // el mismo corte que v2.css
-export const AXIS_PX = 12;
-export const AXIS_PX_MOBILE = 13;
+export const AXIS_PX = 13;          // ejes de la gráfica: por encima del mínimo de 12 px (rediseño de dic-2026)
+export const AXIS_PX_MOBILE = 14;
 /** Solo para el esqueleto de carga (mismo alto y mismos botones): los periodos de verdad llegan con la serie. */
 export const SKELETON_RANGES = ["1S", "1M", "3M", "6M", "YTD", "1A", "3A", "5A"];
 export const fmtDate = (iso: string) => iso.split("-").reverse().join("/");
@@ -55,13 +55,15 @@ export function PriceChartSkeleton({ range = DEFAULT_RANGE }: { range?: RangeKey
 }
 
 /** v4.1 (movimiento): la gráfica completa de La acción mientras llega su fragmento: la misma estructura y el mismo alto
- *  (26 rem; 20 en el móvil), así lo de debajo no salta al llegar. */
+ *  (periodos, frase, las tres cifras, 26 rem de gráfica —20 en el móvil— y la leyenda), así lo de debajo no salta. */
 export function PriceChartFullSkeleton() {
   return (
     <div className="pricechart full card surface" aria-busy="true">
-      <div className="ranges"><RangeButtons data={null} range={DEFAULT_RANGE} /><Marks kinds={EVENT_KINDS} /></div>
+      <div className="ranges"><RangeButtons data={null} range={DEFAULT_RANGE} /></div>
       <p className="cursor-read num muted">Cargando la gráfica…</p>
+      <ul className="series-reads" aria-hidden>{["company", "sector", "market"].map((k) => (
+        <li key={k}><i className="swl" /><span className="nm">—<small>—</small></span><b className="val num">—</b></li>))}</ul>
       <div className="chart-skeleton chart-full" />
-      <p className="legend muted">Base 100 al inicio del periodo, con dividendos</p>
+      <p className="legend chart-legend muted">Cuánto ha subido o bajado cada línea desde el primer día del periodo</p>
     </div>);
 }
