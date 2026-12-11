@@ -467,6 +467,17 @@ def write_markdown(rep: Dict[str, Any], path: str) -> None:
         fh.write("\n".join(x for x in L if x is not None) + "\n")
 
 
+def _render_sim(on: bool):
+    """Con --render-sim, las fuentes como en Render (S1 quoteSummary 401, S2 ticker.info vacío). Finnhub ya va con el
+    límite propio del escaneo (`finnhub_max_per_min`): aquí no se frena otra vez."""
+    import contextlib
+    if not on:
+        return contextlib.nullcontext()
+    sys.path.insert(0, os.path.join(BACKEND, "tests"))
+    import fixture_backend as fb
+    return fb.render_sim(finnhub_min_interval_s=0)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--symbols", help="lista separada por comas (por defecto, todo el universo)")
@@ -478,6 +489,10 @@ def main(argv=None) -> int:
     ap.add_argument("--workers", type=int, help="análisis a la vez (por defecto, invariants.escaneo.workers)")
     ap.add_argument("--reevaluate", action="store_true", help="reglas de nuevo sobre los análisis guardados (sin red)")
     ap.add_argument("--out", default=DOCS)
+    ap.add_argument("--render-sim", action="store_true",
+                    help="fuentes como en Render (quoteSummary 401, ticker.info vacío: tests/fixture_backend.render_sim). "
+                         "Obligatorio para la referencia L1 (tools/precio_l1_universo.py): en local Yahoo puede servir "
+                         "quoteSummary y entonces el análisis no sigue la ruta de producción (p. ej., FFO de los REIT)")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.ERROR)
     logging.getLogger().setLevel(logging.ERROR)
@@ -492,12 +507,13 @@ def main(argv=None) -> int:
         args.report_only = True
         print(f"reevaluadas {reevaluate(cache, syms, args.date)} empresas con los análisis guardados", flush=True)
     if not args.report_only:
-        stopped = run(syms, cache, not args.no_pdf, args.date, args.workers)
+        with _render_sim(args.render_sim):
+            stopped = run(syms, cache, not args.no_pdf, args.date, args.workers)
     recs = load_cache(cache, syms)
     finalize(recs, rows)
     meta = {"date": args.date, "commit": git_commit(), "branch": git_branch(), "universe": len(rows), "with_pdf": not args.no_pdf,
             "duration_min": None if args.report_only else round((time.monotonic() - t0) / 60, 1), "cache": cache,
-            "stopped": stopped, "limits": dict(_LIMITS), "max_rss_mb": round(rss_mb()),
+            "stopped": stopped, "render_sim": args.render_sim, "limits": dict(_LIMITS), "max_rss_mb": round(rss_mb()),
             "scan_config": {**{k: (list(v) if isinstance(v, tuple) else v) for k, v in cfg("invariants.escaneo").items()},
                             **({"workers": args.workers} if args.workers else {})}}
     if args.report_only and os.path.isfile(os.path.join(args.out, f"ESCANEO_{args.date}.json")):

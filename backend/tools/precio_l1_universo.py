@@ -7,8 +7,13 @@ Dos pasos (con red el primero; el segundo, sin red):
     cd backend
     FINNHUB_API_KEY="$(security find-generic-password -s finanzer-finnhub -w)" \\
     SEC_EDGAR_USER_AGENT="$(security find-generic-password -s finanzer-sec-ua -w)" \\
-        ../../../finanzer_next/.venv313/bin/python tools/universe_scan.py --no-pdf --cache <carpeta> --out <carpeta>
+        ../../../finanzer_next/.venv313/bin/python tools/universe_scan.py --render-sim --no-pdf --cache <carpeta> --out <carpeta>
     ../../../finanzer_next/.venv313/bin/python tools/precio_l1_universo.py --cache <carpeta> [--out config/precio_l1.toml]
+
+--render-sim es obligatorio: la referencia tiene que salir de la ruta de datos de producción (en Render, Yahoo responde
+401 a quoteSummary). Sin él, si en local Yahoo sí sirve quoteSummary, los 28 REIT quedan sin P/FFO («sin corte
+identificable de los estados») y su mediana desaparece (pasó el 11-dic-2026). Por eso este paso exige que el informe
+del escaneo diga render_sim = true.
 
 Lee <carpeta>/<SÍMBOLO>.analysis.json.gz (price_attractiveness.pe_ttm) y el sector GICS del universo. Termina con
 error y NO escribe si menos del 85 % del universo tiene análisis o si quedan menos de 30 empresas con P/E.
@@ -30,6 +35,15 @@ import universe  # noqa: E402
 MIN_COVERAGE = 0.85
 
 
+def _render_sim_scan(cache: str) -> bool:
+    """¿El escaneo de `cache` corrió con las fuentes como en Render? (meta.render_sim del ESCANEO_*.json más reciente)."""
+    found = sorted(f for f in os.listdir(cache) if f.startswith("ESCANEO_") and f.endswith(".json"))
+    if not found:
+        return False
+    with open(os.path.join(cache, found[-1]), encoding="utf-8") as fh:
+        return json.load(fh).get("meta", {}).get("render_sim") is True
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cache", required=True, help="carpeta de tools/universe_scan.py con los análisis")
@@ -37,6 +51,9 @@ def main():
     ap.add_argument("--as-of", default=dt.date.today().isoformat())
     ap.add_argument("--report", help="dónde escribir las empresas que cambian de tercio (TSV)")
     a = ap.parse_args()
+    if not _render_sim_scan(a.cache):
+        sys.exit(f"{a.cache}: no hay un ESCANEO_*.json con render_sim = true (tools/universe_scan.py --render-sim "
+                 "--out <la misma carpeta>): la referencia L1 sale de la ruta de datos de producción. No se escribe nada")
     rows, rep, seen = [], [], 0
     for r in universe.load():
         p = os.path.join(a.cache, f"{r['symbol']}.analysis.json.gz")
