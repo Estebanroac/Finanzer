@@ -26,7 +26,7 @@ import bisect
 import datetime as _dt
 import os
 import tomllib
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 RULE = "L1"
 LABELS = ["atractivo", "razonable", "exigente"]
@@ -327,10 +327,42 @@ def group(archetype: Optional[str], gics: Optional[str]) -> Optional[str]:
     return gics
 
 
+def splits_after(splits: Optional[List[Tuple[str, float]]], day: Optional[str]) -> List[Tuple[str, float]]:
+    """Los splits (fecha ISO, factor) POSTERIORES a `day`, en orden. Sin fecha de referencia, ninguno: no se puede
+    saber si el balance ya los recoge."""
+    if not splits or not day:
+        return []
+    d0 = str(day)[:10]
+    return sorted((str(d)[:10], float(r)) for d, r in splits if r and float(r) > 0 and str(d)[:10] > d0)
+
+
+def _ratio_label(r: float) -> str:
+    """8.0 -> «8:1»; 0.1 -> «1:10»."""
+    from fractions import Fraction
+    f = Fraction(r).limit_denominator(1000)
+    return f"{f.numerator}:{f.denominator}"
+
+
+def splits_from_info(info: Optional[Dict[str, Any]]) -> List[Tuple[str, float]]:
+    """Los splits del título: los eventos de la serie de precios (yf_adapter, `_split_events`) o, sin serie, el
+    último que declara la fuente (`lastSplitFactor` «8:1» y `lastSplitDate` en segundos)."""
+    info = info or {}
+    ev = info.get("_split_events")
+    if ev:
+        return [(str(d)[:10], float(r)) for d, r in ev]
+    f, ts = info.get("lastSplitFactor"), info.get("lastSplitDate")
+    try:
+        a, b = (float(x) for x in str(f).split(":"))
+        return [(_dt.datetime.fromtimestamp(int(ts), _dt.timezone.utc).date().isoformat(), a / b)] if a > 0 and b > 0 else []
+    except (TypeError, ValueError):
+        return []
+
+
 def basis(market_cap: Optional[float], inp: Optional[Dict[str, Any]], archetype: Optional[str],
           key_metrics: Optional[Dict[str, Any]], norm: Optional[Dict[str, Any]],
           engine_cut: Optional[str], tol_days: int = 45, tax_rate: Optional[float] = None,
-          currency: Optional[Dict[str, Any]] = None, cycle_peak: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+          currency: Optional[Dict[str, Any]] = None, cycle_peak: Optional[Dict[str, Any]] = None,
+          splits: Optional[List[Tuple[str, float]]] = None) -> Dict[str, Any]:
     """F16 bis · 1–4: el múltiplo con el que se aplica la regla L1.
       · REIT: P/FFO del motor (FFO de doce meses).
       · Demás: capitalización / beneficio NORMALIZADO de doce meses al último periodo presentado en EDGAR: el
@@ -386,19 +418,34 @@ def basis(market_cap: Optional[float], inp: Optional[Dict[str, Any]], archetype:
     # en dólares como BP, ya tienen la capitalización en la clase de la cotización) y solo si EDGAR lo confirma: las
     # acciones del balance coinciden (± share_mismatch) con el promedio diluido de EDGAR del periodo del beneficio (si
     # no, la diferencia es un desdoblamiento que Yahoo aplica hacia atrás o un balance de otro periodo).
+    # Revisión de SNDK (11-dic-2026): un split posterior al balance (SNDK 8:1 el 2026-11-20, balance y beneficio de
+    # EDGAR del trimestre anterior) también separa las acciones del balance de las de la cotización sin ser otra
+    # clase. Las del balance se llevan a la base de hoy con los splits posteriores a su fecha antes de comparar: si
+    # entonces coinciden, la capitalización de la cotización ya es la de las acciones del beneficio y no se toca.
     cur = currency or {}
     sc = cur.get("share_class") or {}
     dsh = inp.get("diluted_shares")
     if (sc.get("basis") == "implicito" and not cur.get("converted") and sc.get("statement_shares")
             and sc.get("price_shares") and str(inp.get("concept") or "").startswith("us-gaap:") and dsh
             and abs(sc["statement_shares"] / dsh - 1) <= T["share_mismatch"]):
-        ratio = sc["statement_shares"] / sc["price_shares"]
+        after = splits_after(splits, sc.get("statement_shares_date"))
+        k = 1.0
+        for _, r in after:
+            k *= r
+        stmt_now = sc["statement_shares"] * k
+        ratio = stmt_now / sc["price_shares"]
+        split_txt = ", ".join(f"split {_ratio_label(r)} del {d}" for d, r in after)
         if abs(ratio - 1) > T["share_mismatch"]:
             market_cap = market_cap * ratio
             out["market_cap"] = market_cap
-            out["shares_note"] = (f"capitalización con las acciones del balance ({sc['statement_shares'] / 1e6:,.0f} M, "
-                                  f"las del beneficio), no con las de la cotización "
-                                  f"({sc['price_shares'] / 1e6:,.0f} M: otras clases o una operación posterior)")
+            base = (f"{sc['statement_shares'] / 1e6:,.0f} M; {stmt_now / 1e6:,.0f} M tras el {split_txt}"
+                    if after else f"{sc['statement_shares'] / 1e6:,.0f} M")
+            out["shares_note"] = (f"capitalización con las acciones del balance ({base}, las del beneficio), no con "
+                                  f"las de la cotización ({sc['price_shares'] / 1e6:,.0f} M: otras clases o una "
+                                  f"operación posterior)")
+        elif after:
+            out["notes"].append(f"{split_txt} posterior al balance: la capitalización de la cotización ya cuenta "
+                                f"las acciones nuevas")
     ni = inp.get("ni_ttm")
     out["earnings_reported"] = ni
     if ni is not None and ni > 0:

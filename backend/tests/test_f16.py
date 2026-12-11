@@ -240,6 +240,37 @@ def test_market_cap_with_the_shares_of_the_earnings():
     assert b["shares_note"] is None
 
 
+def test_split_after_the_balance_is_not_another_share_class():
+    """SNDK (11-dic-2026): split 8:1 el 2026-11-20, después del balance (144 M) y del beneficio de EDGAR (diluido
+    154 M, ambos antes del split). La cotización ya cuenta 1.138 M: el factor implícito (7,9) no es otra clase de
+    acciones, y rehacer la capitalización con las acciones del balance daba un P/E de 0,6x en lugar de 5x."""
+    inp = {"status": "ok", "ni_ttm": 19422e6, "end": "2026-10-02", "concept": "us-gaap:NetIncomeLoss",
+           "diluted_shares": 154e6}
+    sc = {"basis": "implicito", "factor": 144e6 / 1138.3e6, "statement_shares": 144e6, "price_shares": 1138.3e6,
+          "statement_shares_date": "2026-09-30"}
+    cur = {"converted": False, "share_class": sc}
+    mc = 85.43 * 1138.3e6
+    b = L.basis(mc, inp, "MATURE", {}, None, "2026-10-02", currency=cur, splits=[("2026-11-20", 8.0)])
+    assert b["shares_note"] is None and abs(b["multiple"] - mc / 19422e6) < 1e-9      # ≈ 5,0x
+    assert any("split 8:1 del 2026-11-20" in n for n in b["notes"])
+    # sin el split, el mismo caso sigue rehaciendo la capitalización (es lo que daba 0,6x)
+    b = L.basis(mc, inp, "MATURE", {}, None, "2026-10-02", currency=cur)
+    assert b["shares_note"] is not None and b["multiple"] < 1
+    # un split ANTERIOR al balance ya está en sus acciones: no cuenta
+    b = L.basis(mc, inp, "MATURE", {}, None, "2026-10-02", currency=cur, splits=[("2026-03-02", 8.0)])
+    assert b["shares_note"] is not None
+    # otra clase de acciones Y un split posterior (IBKR con un 4:1): se rehace con las acciones del balance en la base
+    # nueva (440 M × 4 = 1.760 M frente a 6.760 M de la cotización)
+    inp_i = {"status": "ok", "ni_ttm": 100.0, "end": "2026-09-30", "concept": "us-gaap:NetIncomeLoss",
+             "diluted_shares": 447e6}
+    sc_i = {"basis": "implicito", "factor": 440e6 / 6760e6, "statement_shares": 440e6, "price_shares": 6760e6,
+            "statement_shares_date": "2026-09-30"}
+    b = L.basis(1690.0, inp_i, "MATURE", {}, None, "2026-09-30", currency={"converted": False, "share_class": sc_i},
+                splits=[("2026-11-01", 4.0)])
+    assert abs(b["multiple"] - 4.40) < 1e-9 and "acciones del balance" in b["shares_note"]
+    assert "split 4:1" in b["shares_note"]
+
+
 def test_old_period_without_a_newer_filing_is_warned():
     inp = {"status": "ok", "ni_ttm": 100.0, "end": "2025-12-31"}
     b = L.basis(1000.0, inp, "MATURE", {}, None, "2026-09-30")

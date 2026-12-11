@@ -2945,7 +2945,8 @@ def _compute_analysis_body(symbol: str) -> dict:
                                            (yinfo.get("_as_of") or {}).get("date"),
                                            tax_rate=safe_float((result.get("tax_rate") or {}).get("rate")),
                                            currency=yinfo.get("_currency"),
-                                           cycle_peak=result.get("l1_cycle_peak"))
+                                           cycle_peak=result.get("l1_cycle_peak"),
+                                           splits=precio_l1.splits_from_info(yinfo))
                     result["price_attractiveness"] = precio_l1.price(
                         _mc_l1, yinfo.get("_pe_l1"), precio_l1.group(archetype, _gics), _cbasis, reading=_reading,
                         l1_basis=_l1b, gics=_gics)

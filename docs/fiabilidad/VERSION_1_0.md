@@ -75,6 +75,12 @@ Pendiente de la v1.1, sin implementar: `BACKLOG_v1.1.md`.
   - el refresco mensual de `config/precio_l1.toml`.
 - Cada arreglo se registra.
 
+### Arreglos registrados durante el congelamiento
+
+| Fecha | Tipo | Arreglo |
+|---|---|---|
+| 11-dic-2026 | Fallo de datos | **Split posterior al balance tomado como otra clase de acciones (SNDK).** SNDK hizo un split 8:1 el 2026-11-20, después del balance (146 M) y del beneficio de EDGAR (trimestre al 2-oct). La regla F16 bis · 5 de `lib/precio_l1.py` leyó el factor implícito (7,8) como otra clase de acciones y rehízo la capitalización con las acciones de antes del split: P/E de la L1 **0,6x** en vez de **5,0x**. Ahora las acciones del balance se llevan a la base de hoy con los splits posteriores a su fecha (eventos de la serie de precios de Yahoo o `lastSplitFactor`) antes de comparar; si coinciden, no se toca la capitalización y se anota el split. La regla de precio no cambia; la etiqueta de SNDK sigue en «atractivo» (relativo 0,02 → 0,16, por debajo del primer corte 0,84). Prueba: `test_split_after_the_balance_is_not_another_share_class` |
+
 ## Próxima prueba
 
 - **Corte anual nuevo**: 5-nov-2026, medido a 6 y 12 meses (mayo y noviembre de 2027).

@@ -733,13 +733,16 @@ def _apply_split_events(info: Dict[str, Any], hist: Dict[str, Any]) -> None:
     precios (un evento societario, como los pagos de dividendo de T2; no una señal técnica). Solo si la fuente no lo
     da. Una escisión aparece como split no entero (UL 0.888 el 2025-12-09) y se declara igual: la regla solo lo
     aplica si casa con el salto de acciones."""
-    if info.get("lastSplitFactor"):
-        return
     frame = (hist or {}).get("frame")
     if frame is None or "split" not in frame:
         return
     ev = frame["split"][frame["split"] > 0]
     if ev.empty:
+        return
+    # Revisión de SNDK (11-dic-2026): todos los splits de la serie, para la regla L1 (precio_l1.basis), que lleva las
+    # acciones del balance a la base de la cotización con los posteriores a su fecha.
+    info["_split_events"] = [[ts.strftime("%Y-%m-%d"), float(v)] for ts, v in ev.items()]
+    if info.get("lastSplitFactor"):
         return
     from fractions import Fraction
     day, v = ev.index[-1], float(ev.iloc[-1])
