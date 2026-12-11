@@ -523,6 +523,10 @@ def currency_note(cur) -> Optional[str]:
                             if off.get("adr") else
                             f"los estados cuentan otra clase de acciones, y cada una equivale a {1 / f:,.0f} "
                             f"títulos cotizados ({who})."))
+        elif basis == "split":
+            ev = "; ".join(f"{d}, {v:g} por 1" for d, v in (sc.get("split") or {}).get("events") or [])
+            parts.append(f"Desdoblamiento de acciones después del balance del {sc.get('statement_shares_date')} "
+                         f"({ev}): las acciones y las cifras por acción de los estados se pasan a la base de hoy.")
         else:
             parts.append("Cifras por acción en la clase que cotiza: "
                          + (f"cada título cotizado equivale a {f:,.2f} acciones de los estados"

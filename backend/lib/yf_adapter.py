@@ -181,6 +181,8 @@ def _new_statement_context(symbol: str, price_currency, statement_currency, sour
     ctx = StatementContext(symbol, price_currency, statement_currency, source, px_shares, yf.Ticker)
     import sec_edgar
     ctx.cover_lookup = lambda: sec_edgar.cover_factor_for(symbol)    # fase 2b (T4): regla B del factor ADR
+    import price_history
+    ctx.splits_lookup = lambda: price_history.company(symbol)        # 11-dic-2026: split posterior al balance
     ctx.prepare_fx()   # CurrencyConversionError si no hay tipo de cambio: no se mezcla
     _STMT_CTX[symbol.upper()] = ctx
     return ctx
@@ -758,7 +760,8 @@ def _foreign_line(cur: Dict[str, Any]) -> bool:
     el dividendo de la línea local, en su moneda y por acción ordinaria, en una unidad que no declara."""
     from currency import is_adr
     sc = cur.get("share_class") or {}
-    return bool(cur.get("converted")) or bool(sc.get("applied") and sc.get("basis") != "oficial") \
+    # Un desdoblamiento posterior al balance (basis «split», lib/currency) no es otra línea: la cotización es la local.
+    return bool(cur.get("converted")) or bool(sc.get("applied") and sc.get("basis") not in ("oficial", "split")) \
         or is_adr(sc.get("official") if sc.get("basis") == "oficial" else None)
 
 
@@ -796,7 +799,7 @@ def _apply_dividend(info: Dict[str, Any], hist: Dict[str, Any]) -> None:
                        f"{src_rate:g} céntimos de {fin} por acción × {factor:g} acciones por título × {spot:.4g} "
                        f"{px}/{fin}")]
     from currency import is_adr
-    unit = "ADR" if (foreign and (sc.get("applied") and sc.get("basis") != "oficial"
+    unit = "ADR" if (foreign and (sc.get("applied") and sc.get("basis") not in ("oficial", "split")
                                   or is_adr(sc.get("official") if sc.get("basis") == "oficial" else None))) \
         else "título"
     res = dividends.assess(events, as_of, src_rate, src_name, foreign, paid_per_unit, candidates,

@@ -110,3 +110,31 @@ def test_panel_tm_gap_is_the_toyota_buyback(panel):
 def test_panel_ul_official_factor_one(panel):
     sc = panel["UL"]["data_provenance"]["currency"]["share_class"]
     assert sc["factor"] == 1.0 and not sc["applied"] and sc["basis"] == "oficial"
+
+
+# ── 11-dic-2026: un desdoblamiento posterior al balance no es otra clase de acciones (SNDK, 8 por 1) ──
+def _split_ctx(statement_shares, price_shares, splits):
+    ctx = StatementContext("ZZZ", "USD", "USD", "test", price_shares, ticker_cls=None)
+    idx = pd.DatetimeIndex([pd.Timestamp(d) for d, _ in splits] or [pd.Timestamp("2026-01-02")])
+    frame = pd.DataFrame({"split": [v for _, v in splits] or [0.0]}, index=idx)
+    ctx.splits_lookup = lambda: {"frame": frame}
+    bs = pd.DataFrame({pd.Timestamp("2026-09-30"): [statement_shares]}, index=["Ordinary Shares Number"])
+    ctx.prepare_class(bs)
+    return ctx
+
+
+def test_split_after_balance_uses_the_exact_split_factor():
+    ctx = _split_ctx(144e6, 1138.3e6, [("2026-11-20", 8.0)])     # 0,1265: sin el split, «implícito»
+    assert ctx.class_detail["basis"] == "split" and ctx.class_applied
+    assert ctx.class_factor == pytest.approx(1 / 8)
+    assert "2026-11-20 (8 por 1)" in ctx.class_detail["note"]
+
+
+def test_split_before_balance_is_ignored():
+    ctx = _split_ctx(144e6, 1138.3e6, [("2026-06-01", 8.0)])     # ya está en el balance: no explica nada
+    assert ctx.class_detail["basis"] in ("inferido", "implicito")
+
+
+def test_split_that_does_not_explain_the_gap_keeps_the_class_rule():
+    ctx = _split_ctx(144e6, 1138.3e6, [("2026-11-20", 2.0)])     # 0,25: sigue siendo otra clase
+    assert ctx.class_detail["basis"] in ("inferido", "implicito")

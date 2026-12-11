@@ -68,6 +68,28 @@ def nearest_simple_ratio(x: float) -> Optional[float]:
     return cand if abs(x / cand - 1.0) <= _ADR["inferred_tolerance"] else None
 
 
+def split_after(lookup, when) -> Optional[Dict[str, Any]]:
+    """Splits de la serie de precios (`lookup()`: la de lib/price_history del análisis, en caché) posteriores a `when`
+    (fecha de las acciones del balance): {"factor": producto, "events": [(fecha, factor)]}, o None si no hay o no hay
+    serie."""
+    if when is None:
+        return None
+    try:
+        import pandas as pd
+        frame = (lookup() or {}).get("frame")
+        if frame is None or "split" not in frame:
+            return None
+        ev = frame["split"][(frame["split"] > 0) & (frame.index > pd.Timestamp(str(when)[:10]))]
+    except Exception:       # sin serie: se juzga como antes
+        return None
+    if ev.empty:
+        return None
+    factor = 1.0
+    for v in ev.tolist():
+        factor *= float(v)
+    return {"factor": factor, "events": [(str(d.date()), float(v)) for d, v in ev.items()]}
+
+
 def _ratio_txt(f: float) -> str:
     return f"{f:g}" if f >= 1 else f"1/{round(1 / f)}"
 
@@ -238,6 +260,9 @@ class StatementContext:
         # Fase 2b (T4): factor de la portada del 20-F (SEC EDGAR) para los ADR fuera de config/adr.toml; lo pone
         # yf_adapter (espera a la etapa 1 del hilo de EDGAR). None: sin EDGAR, regla A.
         self.cover_lookup = None
+        # 11-dic-2026: la serie de precios del análisis (lib/price_history: su columna «split»), para reconocer un
+        # desdoblamiento posterior al balance; lo pone yf_adapter. None: no se consulta (tests de unidad sin red).
+        self.splits_lookup = None
 
     # ── preparación (una vez por fetch) ──
     def prepare_fx(self) -> None:
@@ -269,6 +294,16 @@ class StatementContext:
             official = official_factor(self.symbol)
             tol = _V["share_class_tolerance"]
             same_class = implied is not None and 1.0 / tol <= implied <= tol
+            if official is None and implied is not None and not same_class:
+                # 11-dic-2026 (SNDK, 8 por 1 el 2026-11-20): un desdoblamiento posterior al balance no es otra clase de
+                # acciones. Si los splits de la serie de precios entre el balance y hoy explican la diferencia, el factor
+                # es el del split (exacto) y se dice. Antes salía «factor implícito sin fracción simple» y la regla de
+                # clases de la L1 (lib/precio_l1, F16 bis · 5) rehacía la capitalización con las acciones previas al
+                # split: P/E de 0,6 en lugar de ~5.
+                sp = split_after(self.splits_lookup, when) if self.splits_lookup is not None else None
+                if sp is not None and 1.0 / tol <= implied * sp["factor"] <= tol:
+                    self._set_split(sp, implied, counts)
+                    return
             if official is None and self.cover_lookup is not None and not same_class:
                 # Regla B: portada del 20-F (EDGAR). Solo si las clases difieren: una acción de EE. UU. (misma
                 # clase) no espera a EDGAR.
@@ -281,6 +316,18 @@ class StatementContext:
                                      "reason": "sin acciones de los estados o de la cotización"}
                 return
             self._set_inferred(implied, counts)
+
+    def _set_split(self, sp: Dict[str, Any], implied: float, counts: Dict[str, Any]) -> None:
+        """Los estados en la base de acciones de antes del split: se llevan a la de la cotización con su factor exacto
+        (las cifras en dinero no cambian; los recuentos y lo por acción, sí)."""
+        f = 1.0 / sp["factor"]
+        self.class_factor, self.class_applied = f, True
+        ev = ", ".join(f"{d} ({v:g} por 1)" for d, v in sp["events"])
+        self.class_detail = {"factor": f, "applied": True, "basis": "split", "implied": implied,
+                             "split": dict(sp), **counts,
+                             "note": (f"desdoblamiento posterior al balance del {counts.get('statement_shares_date')}: "
+                                      f"{ev}; los recuentos y las cifras por acción de los estados se llevan a la base "
+                                      "de la cotización")}
 
     def _set_official(self, official: Dict[str, Any], implied: Optional[float], counts: Dict[str, Any]) -> None:
         """Fase 2b (T1): factor del depositario (config/adr.toml). El implícito solo comprueba: un desfase por encima
