@@ -80,6 +80,7 @@ Pendiente de la v1.1, sin implementar: `BACKLOG_v1.1.md`.
 | Fecha | Tipo | Arreglo |
 |---|---|---|
 | 11-dic-2026 | Fallo de datos | **Split posterior al balance tomado como otra clase de acciones (SNDK).** SNDK hizo un split 8:1 el 2026-11-20, después del balance (146 M) y del beneficio de EDGAR (trimestre al 2-oct). La regla F16 bis · 5 de `lib/precio_l1.py` leyó el factor implícito (7,8) como otra clase de acciones y rehízo la capitalización con las acciones de antes del split: P/E de la L1 **0,6x** en vez de **5,0x**. Ahora las acciones del balance se llevan a la base de hoy con los splits posteriores a su fecha (eventos de la serie de precios de Yahoo o `lastSplitFactor`) antes de comparar; si coinciden, no se toca la capitalización y se anota el split. La regla de precio no cambia; la etiqueta de SNDK sigue en «atractivo» (relativo 0,02 → 0,16, por debajo del primer corte 0,84). Prueba: `test_split_after_the_balance_is_not_another_share_class` |
+| 11-dic-2026 | Parámetro de mercado | **Par Rf–ERP de Damodaran a 1-dic-2026**: Rf 4,94 % → 4,96 %, prima 4,41 % → 4,62 % (revisión mensual vencida el 1-dic; actualizar lo decidió el usuario). Ninguna etiqueta de calidad ni de precio cambia en los golden; NFLX pasa a consistencia «consistente». Registro: `GOLDEN_DIFF_PAR_2026-12.md` |
 
 ## Próxima prueba
 

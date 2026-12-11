@@ -60,7 +60,7 @@ def test_blume_adjusted_beta_and_implied_erp():
     w = cc.wacc(beta=1.61, rf=RF, market_cap=1.0, total_debt=0.0, interest_coverage=None,
                 coverage_state=None, tax=TAX)
     assert w["beta_raw"] == 1.61 and w["beta"] == pytest.approx(1.4087) and w["beta_method"] == "Blume"
-    assert MRP == 0.0441           # Damodaran, ERP implícita a 1-nov-2026 (F13 · paso 1; config: fuente y fecha)
+    assert MRP == 0.0462           # Damodaran, ERP implícita a 1-dic-2026 (tools/damodaran_erp.py; config: fuente y fecha)
 
 
 def test_synthetic_rating_spreads_damodaran_jan_2026():
@@ -372,7 +372,7 @@ def test_valuation_contradiction_lowers_confidence(outputs_by_env):
     """Fallo 1 del spec: si los métodos se oponen, la convergencia es baja. Etapa 9b: el
     único caso real (V local) se debía a un DCF alimentado por el interanual inflado de la
     fuente (23.8%); con el CAGR de los estados ya no hay oposición, así que la regla se fija
-    con un caso sintético. NFLX prod: DCF cara frente a múltiplos en precio -> media."""
+    con un caso sintético. DUK prod: convergencia media."""
     from valuation_confidence import convergence, verdict_confidence
     conv = convergence([{"method": "DCF", "signal": 0.8}, {"method": "múltiplos frente al sector", "signal": -0.8}])
     assert conv["level"] == "baja" and "direcciones opuestas" in conv["reasons"][0]
@@ -381,8 +381,9 @@ def test_valuation_contradiction_lowers_confidence(outputs_by_env):
     assert v["level"] != "alta" and v["limits_score"] is False
     # Caso real con convergencia media (fase 4/7: PG, el de antes, pasó a convergencia alta con su industria, Household
     # Products de Damodaran; F13 · paso 9: MSFT, el siguiente, también, con el DCF de la reinversión del crecimiento;
-    # F13 · paso 11: UL pasa a confianza baja por el escalón de Ke y el caso es NFLX).
-    n = outputs_by_env("panel")["NFLX"][0]["confidence"]
+    # F13 · paso 11: UL pasa a confianza baja por el escalón de Ke y el caso es NFLX; par Rf–ERP de dic-2026: NFLX pasa
+    # a convergencia alta y el caso es DUK).
+    n = outputs_by_env("panel")["DUK"][0]["confidence"]
     assert n["dimensions"]["convergence"]["level"] == "media" and n["contraction_basis"] == "media"
 
 
