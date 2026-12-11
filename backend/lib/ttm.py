@@ -125,6 +125,13 @@ def consecutive(dates: List[str], k: int = 4) -> bool:
 # acaban en él y con balance a esa fecha. Todo lo de los estados se toma a ese corte ("avanzan todos o ninguno").
 CORE_ROWS = ("Total Revenue", "Net Income")
 CF_CORE_ROW = "Operating Cash Flow"
+# Diciembre de 2026: Yahoo dejó de publicar la fila "Total Revenue" (ni trimestral ni anual; su API de series ya no
+# devuelve quarterlyTotalRevenue) y solo da "Operating Revenue", que no es lo mismo en 18 de 124 empresas medidas (NVO
+# ×2,4, VTRS ×1,7, V ×1,3: no se usa en su lugar). Sin la fila, el corte lo deciden el beneficio, el balance y los
+# flujos, y los ingresos de ese mismo corte los pone SEC EDGAR (lib/edgar_backup.apply: el campo que Yahoo no da del
+# corte toma el de EDGAR de los doce meses que acaban en él; si EDGAR tampoco lo tiene, validate lo deja sin dato,
+# nunca de otro periodo). Si la fila existe, sigue siendo obligatoria en los 4 trimestres.
+REVENUE_ROW = "Total Revenue"
 
 
 def _window(df, dates: List[str], end: str, row: str) -> Optional[List[float]]:
@@ -138,6 +145,17 @@ def _window(df, dates: List[str], end: str, row: str) -> Optional[List[float]]:
     return vals if len(vals) == TTM_QUARTERS and all(v is not None for v in vals) else None
 
 
+def revenue_row_published(q_inc) -> bool:
+    """¿Publica la fuente la fila de ingresos? (False desde diciembre de 2026 en Yahoo: ver REVENUE_ROW)."""
+    return q_inc is not None and not getattr(q_inc, "empty", True) and REVENUE_ROW in q_inc.index
+
+
+def core_rows(q_inc) -> tuple:
+    """Las filas que tienen que estar en los 4 trimestres del corte: ingresos y beneficio; sin la fila de ingresos en
+    la fuente, solo el beneficio (los ingresos del corte, de SEC EDGAR)."""
+    return CORE_ROWS if revenue_row_published(q_inc) else tuple(r for r in CORE_ROWS if r != REVENUE_ROW)
+
+
 def find_cut(q_inc, q_bs, q_cf=None) -> Optional[str]:
     """Fecha del corte trimestral, o None (corte anual): el último trimestre con los estados completos (ingresos y
     beneficio de 4 trimestres consecutivos que acaban en él, balance a esa fecha y, si el emisor presenta flujos
@@ -145,8 +163,9 @@ def find_cut(q_inc, q_bs, q_cf=None) -> Optional[str]:
     llegan a marzo y los resultados a junio → el corte es marzo."""
     inc_dates, bs_dates, cf_dates = frame_dates(q_inc), frame_dates(q_bs), frame_dates(q_cf)
     cf_core = bool(cf_dates) and q_cf is not None and CF_CORE_ROW in q_cf.index
+    rows = core_rows(q_inc)
     for d in inc_dates:
-        if all(_window(q_inc, inc_dates, d, r) is not None for r in CORE_ROWS) and d in bs_dates \
+        if all(_window(q_inc, inc_dates, d, r) is not None for r in rows) and d in bs_dates \
                 and frame_series(q_bs, "Total Assets", n=len(bs_dates))[bs_dates.index(d)] is not None \
                 and (not cf_core or _window(q_cf, cf_dates, d, CF_CORE_ROW) is not None):
             return d
@@ -194,6 +213,10 @@ def build_ttm(q_inc, q_cf, q_bs) -> Dict[str, Any]:
             if cut is None:
                 out["missing"][key] = ("sin corte trimestral (ingresos y beneficio de 4 trimestres consecutivos con "
                                        "balance): el dato es el del ejercicio")
+                continue
+            if row == REVENUE_ROW and not revenue_row_published(df):
+                out["missing"][key] = (f"la fuente no publica '{row}' trimestral: los ingresos del corte ({cut}) "
+                                       "son los de SEC EDGAR")
                 continue
             vals = _window(df, dates, cut, row)
             if vals is None:
