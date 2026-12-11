@@ -303,7 +303,7 @@
     "inputs": {
       "assets_to_revenue": 24.2530707548,
       "eps_ttm": 23.34,
-      "net_margin_ttm": 0.32647208213,
+      "net_margin_ttm": 0.31910956431,
       "revenue_cagr_3y": 0.123375679675,
       "revenue_cagr_3y_bound": null,
       "revenue_cagr_3y_reason": null
@@ -608,7 +608,8 @@
         },
         "totalRevenue": {
           "period_end": "2026-06-30",
-          "period_type": "ttm"
+          "period_type": "ttm",
+          "source": "sec_edgar"
         },
         "totalStockholderEquity": {
           "period_end": "2026-06-30",
@@ -887,7 +888,21 @@
           },
           "period_end": "2026-06-30"
         },
-        "cut": [],
+        "cut": [
+          {
+            "accns": [
+              "0001628280-26-008131",
+              "0001628280-26-054343"
+            ],
+            "concept": "us-gaap:RevenuesNetOfInterestExpense",
+            "field": "totalRevenue",
+            "how": "ejercicio 2025-01-01 a 2025-12-31 + acumulado 2026-01-01 a 2026-06-30 − acumulado 2025-01-01 a 2025-06-30; relevo de Revenues, que no llega al corte: coinciden en el periodo 2025-01-01 a 2025-12-31",
+            "period_end": "2026-06-30",
+            "replaced": 194911000000.0,
+            "value": 199408000000.0,
+            "why": "ingresos netos totales de un banco"
+          }
+        ],
         "fy": [
           {
             "accns": [
@@ -950,10 +965,6 @@
           {
             "field": "operatingIncome",
             "reason": "beneficio operativo de un banco: no aplica (su equivalente es el beneficio antes de provisiones)"
-          },
-          {
-            "field": "totalRevenue",
-            "reason": "EDGAR no lo tiene del periodo que acaba el 2026-06-30"
           }
         ]
       },
@@ -1325,8 +1336,8 @@
         "source": "yfinance_statements"
       },
       "totalRevenue": {
-        "detail": "TTM: suma de los 4 trimestres 2026-06-30, 2026-03-31, 2025-12-31, 2025-09-30",
-        "source": "yfinance_statements"
+        "detail": "SEC EDGAR, fuente principal (us-gaap:RevenuesNetOfInterestExpense): ejercicio 2025-01-01 a 2025-12-31 + acumulado 2026-01-01 a 2026-06-30 − acumulado 2025-01-01 a 2025-06-30; relevo de Revenues, que no llega al corte: coinciden en el periodo 2025-01-01 a 2025-12-31 · ingresos netos totales de un banco",
+        "source": "sec_edgar"
       },
       "totalStockholderEquity": {
         "detail": "balance del último trimestre (2026-06-30)",
@@ -1565,7 +1576,7 @@
         },
         {
           "label": "Procedencia de los datos (campos del análisis por fuente)",
-          "text": "estados de Yahoo (yfinance): 21 campos; Yahoo (cotización y perfil): 40 (ebitdaMargins, enterpriseToRevenue, enterpriseValue, P/E adelantado, grossMargins, operatingMargins, PEG, priceToBook y 32 más); calculados con otros datos del análisis: 8 campos; fijados por la regla del arquetipo: 9 (crecimiento de ingresos, deuda/patrimonio, deuda/activo, deuda neta, deuda neta/EBITDA, net_debt_to_ebitda_state, valor de empresa, EV/EBITDA y 1 más); sin dato utilizable (ausente o de otro periodo): 2 (EBITDA, caja total)."
+          "text": "estados de Yahoo (yfinance): 20 campos; SEC EDGAR: 1 (ingresos); Yahoo (cotización y perfil): 40 (ebitdaMargins, enterpriseToRevenue, enterpriseValue, P/E adelantado, grossMargins, operatingMargins, PEG, priceToBook y 32 más); calculados con otros datos del análisis: 8 campos; fijados por la regla del arquetipo: 9 (crecimiento de ingresos, deuda/patrimonio, deuda/activo, deuda neta, deuda neta/EBITDA, net_debt_to_ebitda_state, valor de empresa, EV/EBITDA y 1 más); sin dato utilizable (ausente o de otro periodo): 2 (EBITDA, caja total)."
         },
         {
           "label": "Nombres originales de las fuentes",
@@ -1787,8 +1798,8 @@
             "code": "TTM",
             "of": "de los últimos doce meses (TTM, a 30 de junio de 2026)"
           },
-          "revenue": 194911000000.0,
-          "revenue_txt": "$194.91B",
+          "revenue": 199408000000.0,
+          "revenue_txt": "$199.41B",
           "steps": [
             {
               "key": "gross_margin",
@@ -1895,8 +1906,8 @@
       },
       "results_flow": [
         {
-          "amount": 194911000000.0,
-          "amount_txt": "$194.91B",
+          "amount": 199408000000.0,
+          "amount_txt": "$199.41B",
           "key": "revenue",
           "label": "Ingresos",
           "pct_of_revenue": 100.0,
@@ -1921,8 +1932,8 @@
           "amount_txt": "$63.63B",
           "key": "net_income",
           "label": "Beneficio neto",
-          "pct_of_revenue": 32.647208213,
-          "pct_txt": "32.6%",
+          "pct_of_revenue": 31.910956431,
+          "pct_txt": "31.9%",
           "sign": "pos",
           "state": "con_dato"
         },
@@ -3136,7 +3147,7 @@
         "figures": [
           [
             "Ingresos",
-            "$194.91B",
+            "$199.41B",
             "EBITDA",
             "$103.16B"
           ],
@@ -3483,7 +3494,7 @@
             "state": "con_dato",
             "text": null,
             "tone": null,
-            "value": "4.54x"
+            "value": "4.44x"
           },
           {
             "bench": "—",
@@ -4685,7 +4696,7 @@
     "status": "ok"
   },
   "key_metrics": {
-    "asset_turnover": 0.0388650684567,
+    "asset_turnover": 0.0397617659897,
     "beta": 1.09362933559,
     "beta_ke": 1.06273165485,
     "beta_r2": 0.451274578575,
@@ -4701,7 +4712,7 @@
     "earnings_growth": 0.0136708860759,
     "earnings_yield": 0.0700921949608,
     "ebitda": 103160135674.0,
-    "ebitda_margin": 0.529267900089,
+    "ebitda_margin": 0.517331981035,
     "enterprise_value": null,
     "eps": 23.34,
     "ev_ebitda": null,
@@ -4711,7 +4722,7 @@
     "ffo_payout": 0.237506001783,
     "forward_pe": 13.2546680322,
     "free_cash_flow": -162534000000.0,
-    "gross_margin": 0.955964551288,
+    "gross_margin": 0.934405874669,
     "interest_coverage": 0.955959191992,
     "interest_coverage_state": "ok",
     "interest_expense": 98224000000.0,
@@ -4723,10 +4734,10 @@
     "net_income": 63633000000.0,
     "net_income_normalized": 61870845092.3,
     "net_interest_income": null,
-    "net_margin": 0.32647208213,
+    "net_margin": 0.31910956431,
     "operating_cash_flow": -162534000000.0,
     "operating_income": 93898135674.2,
-    "operating_margin": 0.481748775976,
+    "operating_margin": 0.470884496481,
     "p_ffo": 12.1428002068,
     "payout_basis": "beneficio_neto",
     "payout_ratio": 0.272075809721,
@@ -4737,9 +4748,9 @@
     "pfcf": null,
     "price_52w_high": 366.5,
     "price_52w_low": 279.100006104,
-    "ps": 4.5413004965,
+    "ps": 4.43888620854,
     "quick_ratio": null,
-    "revenue": 194911000000.0,
+    "revenue": 199408000000.0,
     "revenue_growth": 0.0275462389331,
     "roa": 0.0126883598212,
     "roce": null,
@@ -5313,7 +5324,7 @@
   },
   "quality_readings": {},
   "ratios": {
-    "asset_turnover": 0.0388650684567,
+    "asset_turnover": 0.0397617659897,
     "beta": 1.06273165485,
     "cash_ratio": null,
     "current_ratio": null,
@@ -5322,12 +5333,12 @@
     "dividend_yield": 0.0198204150275,
     "earnings_yield": 0.0700921949608,
     "ebitda": 103160135674.0,
-    "ebitda_margin": 0.529267900089,
+    "ebitda_margin": 0.517331981035,
     "enterprise_value": 1108291421070.0,
     "eps": 23.34,
     "ev_ebitda": 10.7434079437,
     "ev_fcf": null,
-    "ev_revenue": 5.68614096215,
+    "ev_revenue": 5.55790851457,
     "fcf": null,
     "fcf_to_net_income": null,
     "fcf_yield": null,
@@ -5336,23 +5347,23 @@
     "ffo_per_share": 27.422834464,
     "forward_pe": 13.2546680322,
     "graham_number": 264.289141411,
-    "gross_margin": 0.955964551288,
+    "gross_margin": 0.934405874669,
     "interest_coverage": 0.955959191992,
     "inventory_turnover": null,
     "market_cap": 885149421073.0,
     "net_debt": 223142000000.0,
     "net_debt_to_ebitda": 2.16306423544,
     "net_income": 63633000000.0,
-    "net_margin": 0.32647208213,
+    "net_margin": 0.31910956431,
     "operating_cash_flow": -162534000000.0,
-    "operating_margin": 0.481748775976,
+    "operating_margin": 0.470884496481,
     "p_fcf": null,
     "p_ffo": 12.1428002068,
     "payout_ratio": 0.272075809721,
     "pb": 2.50354799233,
     "pe": 14.2669237361,
     "peg": 1.54,
-    "ps": 4.5413004965,
+    "ps": 4.43888620854,
     "quick_ratio": null,
     "roa": 0.0126883598212,
     "roe": 0.179978956777,

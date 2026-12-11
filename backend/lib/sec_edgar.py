@@ -1544,11 +1544,53 @@ def field_value(facts: Dict[str, Any], field: str, at: _dt.date, tol: int) -> Op
         return None
     concept, fs = cands[0]
     r = stock_at(fs, at, tol) if kind == "stock" else flow_ttm(fs, at, tol)
+    if r is None and field in TTM_RELAY:
+        concept, r = _ttm_relay(cands, at, tol)
     if r is None:
         return None
     r["value"] = sign * r["value"]
     r.update(concept=concept, unit=reporting_unit(facts, taxonomy(facts)))
     return r
+
+
+# 11-dic-2026: campos en los que, si el concepto preferido no llega a los doce meses del corte, los da el siguiente que
+# sí llegue, pero solo con la misma definición: coinciden en el último periodo que presentan los dos (± el
+# `history_relay_rel_tol` del relevo de la historia). Yahoo dejó de dar «Total Revenue» trimestral (lib/ttm) y los
+# ingresos del corte salen de EDGAR; en 57 de 543 el preferido (`Revenues`, el que llega al último ejercicio) solo va en
+# el 10-K y el trimestral está en otra etiqueta (ADP, ORCL y HLT: los de contratos con clientes; JPM: netos de
+# intereses). Sin ejercicio común, o si no coinciden, no se toma (HSBC: dos etiquetas, dos definiciones).
+TTM_RELAY = ("revenue",)
+
+
+def _by_period(fs: List[Dict[str, Any]]) -> Dict[Tuple[str, str], float]:
+    """{(inicio, fin): valor de la presentación más reciente} de los hechos con periodo (cualquier duración)."""
+    cur: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    for f in fs:
+        if f.get("start") and f.get("end"):
+            k = (f["start"], f["end"])
+            if k not in cur or (f.get("filed") or "") > (cur[k].get("filed") or ""):
+                cur[k] = f
+    return {k: f["val"] for k, f in cur.items()}
+
+
+def _ttm_relay(cands, at: _dt.date, tol: int):
+    """(concepto, doce meses en `at`) del primer concepto alternativo que llega al corte y coincide con el preferido en
+    el último periodo que presentan los dos (el ejercicio o, si el preferido no lo da, un trimestre: APH y KEYS);
+    (preferido, None) si ninguno."""
+    first, first_fs = cands[0]
+    ref = _by_period(first_fs)
+    for concept, fs in cands[1:]:
+        r = flow_ttm(fs, at, tol)
+        if r is None:
+            continue
+        own = _by_period(fs)
+        common = sorted((k for k in own if k in ref), key=lambda k: (k[1], k[0]))
+        if common and _close(own[common[-1]], ref[common[-1]]):
+            st, en = common[-1]
+            r["how"] = (f"{r.get('how', '')}; relevo de {first.split(':')[-1]}, que no llega al corte: coinciden en "
+                        f"el periodo {st} a {en}").lstrip("; ")
+            return concept, r
+    return first, None
 
 
 def da_split_ttm(facts: Dict[str, Any], at: _dt.date, tol: int) -> Dict[str, Optional[float]]:
