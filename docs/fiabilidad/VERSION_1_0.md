@@ -81,6 +81,9 @@ Pendiente de la v1.1, sin implementar: `BACKLOG_v1.1.md`.
 |---|---|---|
 | 11-dic-2026 | Fallo de datos | **Split posterior al balance tomado como otra clase de acciones (SNDK).** SNDK hizo un split 8:1 el 2026-11-20, después del balance (146 M) y del beneficio de EDGAR (trimestre al 2-oct). La regla F16 bis · 5 de `lib/precio_l1.py` leyó el factor implícito (7,8) como otra clase de acciones y rehízo la capitalización con las acciones de antes del split: P/E de la L1 **0,6x** en vez de **5,0x**. Ahora las acciones del balance se llevan a la base de hoy con los splits posteriores a su fecha (eventos de la serie de precios de Yahoo o `lastSplitFactor`) antes de comparar; si coinciden, no se toca la capitalización y se anota el split. La regla de precio no cambia; la etiqueta de SNDK sigue en «atractivo» (relativo 0,02 → 0,16, por debajo del primer corte 0,84). Prueba: `test_split_after_the_balance_is_not_another_share_class` |
 | 11-dic-2026 | Parámetro de mercado | **Par Rf–ERP de Damodaran a 1-dic-2026**: Rf 4,94 % → 4,96 %, prima 4,41 % → 4,62 % (revisión mensual vencida el 1-dic; actualizar lo decidió el usuario). Ninguna etiqueta de calidad ni de precio cambia en los golden; NFLX pasa a consistencia «consistente». Registro: `GOLDEN_DIFF_PAR_2026-12.md` |
+| 11-dic-2026 | Fallo de datos | **Doce meses sin «Total Revenue» trimestral de Yahoo.** Yahoo dejó de darla entre el 7-nov y el 11-dic: 460 de 543 caían a estados anuales (WMT, a 313 días). El corte ya no exige esa fila y los ingresos del corte salen de SEC EDGAR; 530 de 543 vuelven a doce meses. Si el concepto preferido de EDGAR no llega al corte, otro solo con la misma definición (coinciden en el último periodo común ± 2 %): recuperan JPM, ADP, ORCL, GD… Registro: `GOLDEN_DIFF_TTM_RELEVO_2026-12.md` |
+| 11-dic-2026 | Fallo de datos | **Split posterior al balance, en origen** (`lib/currency.prepare_class`): el factor de clase es el del split, exacto, y no un «implícito» de otra clase (tampoco línea extranjera en los dividendos). Complementa el arreglo de la L1 de arriba |
+| 11-dic-2026 | Refresco mensual | **Referencia L1 del 11-dic-2026** (escaneo con `--render-sim`): 512 empresas, cortes 0,840 y 1,174; bancos y aseguradoras 12,06 → 10,85. Una etiqueta de los golden cambia (JPM local, de razonable a exigente). Registro: `GOLDEN_DIFF_PRECIO_L1_2026-12.md` |
 
 ## Próxima prueba
 
@@ -88,6 +91,8 @@ Pendiente de la v1.1, sin implementar: `BACKLOG_v1.1.md`.
 - **Reglas**: las mismas del pre-registro de 2025 y de 2024. El universo y la muestra de control se fijan en esa fecha.
 - **Ventaja**: el corte se captura *en vivo* ese día, así que no hacen falta reconstrucciones (la desviación 1 de 2024
   nació de que Yahoo ya no sirve los ejercicios antiguos).
+- **11-dic-2026**: el corte no se capturó en vivo; se reconstruye con el motor arreglado (decisión del usuario).
+  Pre-registro: `PRUEBA_HACIA_ATRAS_2026_PREREGISTRO.md`.
 
 ## Documentos
 
